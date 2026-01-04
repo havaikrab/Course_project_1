@@ -82,7 +82,8 @@ def test_filter_by_date(some_test_data):
         "formated_date": ["2018-07-06", "2020-05-28"],
         "Дата операции": ["06.07.2018 14:29:32", "28.05.2020 19:44:22"],
         "Номер карты": ["*4321", "*1234"],
-        "Сумма операции": [-250.33, -555.11],
+        "Сумма платежа": [-250.33, -555.11],
+        "Валюта платежа": ["RUB", "RUB"],
         "Кэшбэк": [2, 5],
     }
 
@@ -99,8 +100,14 @@ def test_filter_by_date_no_key(data_invalid_keys):
 
 def test_aggregate_by_card_number(some_test_data):
     assert utils.aggregate_by_card_number(some_test_data) == [
-        {"last_digits": "*1234", "total_spent": -455.11, "cashback": 5.0},
-        {"last_digits": "*4321", "total_spent": -50.33, "cashback": 2.0},
+        {"last_digits": "*1234", "currencies": {"RUB": {"total_spent": -455.11, "cashback": 5.0}}},
+        {
+            "last_digits": "*4321",
+            "currencies": {
+                "RUB": {"total_spent": -250.33, "cashback": 2.0},
+                "USD": {"total_spent": 200, "cashback": 0.0},
+            },
+        },
     ]
 
 

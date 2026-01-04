@@ -4,6 +4,8 @@ from functools import wraps
 import datetime
 import logging
 import os
+import requests
+from dotenv import load_dotenv
 
 DataFrameType: TypeAlias = pd.DataFrame
 
@@ -82,13 +84,23 @@ def aggregate_by_card_number(data_base: DataFrameType) -> list:
     """Принимает объект DataFrame, возвращает список словарей, соответствующих каждому намеру карты,
     и содержащий следующие ключи: последние 4 цифры карты, суммарне расходы, кешбэк"""
 
-    grouped_data = data_base.groupby("Номер карты")
-    expenses_by_card = grouped_data.agg({"Сумма операции": "sum", "Кэшбэк": "sum"}).to_dict(orient="index")
-    cards = list()
-    for key, value in expenses_by_card.items():
-        card_dict = dict()
-        card_dict["last_digits"] = key
-        card_dict["total_spent"] = round(value["Сумма операции"], 2)
-        card_dict["cashback"] = round(value["Кэшбэк"], 2)
-        cards.append(card_dict)
-    return cards
+    aggregated_data = (
+        data_base.groupby(["Номер карты", "Валюта платежа"])
+        .agg({"Сумма платежа": "sum", "Кэшбэк": "sum"})
+        .to_dict(orient="index")
+    )
+    result = dict.fromkeys(data_base.groupby("Номер карты").groups)
+    for key in result.keys():
+        result[key] = {"last_digits": str(key), "currencies": {}}
+        for currency in aggregated_data.keys():
+            if currency[0] == key:
+                result[key]["currencies"].update(
+                    {
+                        currency[1]: {
+                            "total_spent": round(aggregated_data[currency]["Сумма платежа"], 2),
+                            "cashback": round(aggregated_data[currency]["Кэшбэк"], 2),
+                        }
+                    }
+                )
+    result = list(result.values())
+    return result
