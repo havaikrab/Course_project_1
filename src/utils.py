@@ -4,6 +4,7 @@ from functools import wraps
 import datetime
 import logging
 import os
+import json
 import requests
 from dotenv import load_dotenv
 
@@ -42,7 +43,6 @@ def excel_file_opener(path_to_file: str) -> DataFrameType:
     """Принимает строку, содержащую путь к открываемому excel-файлу, возвращает объект DataFrame."""
 
     operations_data = pd.read_excel(path_to_file)
-    utils_logger.info("Данные успешно получены")
     return operations_data
 
 
@@ -82,7 +82,7 @@ def filter_by_date(data_base: DataFrameType, start_period: str, end_period: str)
 
 def aggregate_by_card_number(data_base: DataFrameType) -> list:
     """Принимает объект DataFrame, возвращает список словарей, соответствующих каждому намеру карты,
-    и содержащий следующие ключи: последние 4 цифры карты, суммарне расходы, кешбэк"""
+    и содержащих следующую информацию: последние 4 цифры карты, валюту карты, суммарне расходы, кешбэк"""
 
     aggregated_data = (
         data_base.groupby(["Номер карты", "Валюта платежа"])
@@ -104,3 +104,80 @@ def aggregate_by_card_number(data_base: DataFrameType) -> list:
                 )
     result = list(result.values())
     return result
+
+
+def get_successful_transactions(data_base: DataFrameType) -> DataFrameType:
+    """Принимает объект DataFrame, содержащий информацию о банковских транзакциях,
+    возвращает объект DataFrame, содержащий только транзакции со статусом 'ОК'"""
+
+    data_base = data_base[data_base['Статус'] == 'OK']
+    return data_base
+
+
+def get_top_transactions_by_payment(data_base: DataFrameType) -> list:
+    """Принимает объект DataFrame, возвращает список словарей 5ти транзакций с максимальной суммой платежа,
+    содержащих следующую информацию: дату, сумму, категорию, описание операции"""
+
+    sorted_data = data_base.sort_values('Сумма операции с округлением', ascending=False).head()
+    sorted_data = sorted_data.loc[:, ['Дата операции', 'Сумма платежа', 'Валюта платежа', 'Категория', 'Описание']]
+    sorted_data.rename(columns={'Дата операции': "date", 'Сумма платежа': "amount", 'Валюта платежа': "currency", 'Категория': "category", 'Описание': "description"}, inplace=True)
+    sorted_data["date"] = sorted_data["date"].map(lambda x: x[:10])
+    result = list(sorted_data.to_dict(orient='index').values())
+    return result
+
+def open_user_settings() -> dict:
+    """Возвращает словарь со списками кодов валют и акций,
+    актуальных для пользователя, из файла user_settings.json"""
+
+    with open('user_settings.json', 'r', encoding='utf-8') as file:
+        result = json.load(file)
+        return result
+
+
+def get_currency_rates(requirements_dict: dict) -> list:
+    """Принимает словарь, содержащий список кодов валют,
+    совершает запрос курса каждой из указанных валют по отношению к рублю,
+    возвращает список словарей с курсами указанных валют"""
+
+    required_currencies = ','.join(requirements_dict.get("user_currencies"))
+    load_dotenv()
+    api_key = os.getenv("exchangerates_API_KEY")
+    headers = {"apikey": api_key}
+    url = f"https://api.apilayer.com/currency_data/live?source=RUB&currencies={required_currencies}"
+    response = requests.get(url, headers=headers)
+    if response.status_code == 200:
+        rates_data = response.json()
+        report_list = list()
+        for key, value in rates_data.get('quotes').items():
+            currency_dict = dict.fromkeys(['currency', 'rate'])
+            currency_dict['currency'] = key[3:]
+            currency_dict['rate'] = round(1 / value, 2)
+            report_list.append(currency_dict)
+        return report_list
+    else:
+        utils_logger.warning(f"Неудачная попытка запроса курса валюты, статус запроса {response.status_code}")
+        return []
+
+
+def get_stock_prices(requirements_dict: dict) -> list:
+    """Принимает словарь, содержащий список кодов валют,
+    совершает запрос курса каждой из указанных валют по отношению к рублю,
+    возвращает список словарей с курсами указанных валют"""
+
+    required_stocks = requirements_dict.get("user_stocks")
+    load_dotenv()
+    api_key = os.getenv("stockprices_API_KEY")
+    report_list = list()
+    for stock in required_stocks:
+        url = f'https://api.finage.co.uk/last/stock/{stock}?apikey={api_key}'
+        response = requests.get(url)
+        if response.status_code == 200:
+            stock_data = response.json()
+            stock_dict = dict.fromkeys(["stock", "price"])
+            stock_dict['stock'] = stock
+            utils_logger.warning(f"Неудачная {stock_data}")
+            stock_dict['price'] = round(stock_data.get('ask'), 2)
+            report_list.append(stock_dict)
+        else:
+            utils_logger.warning(f"Неудачная попытка запроса курса акции, статус запроса {response.status_code}")
+    return report_list
