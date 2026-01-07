@@ -39,6 +39,7 @@ def utils_logger_decorator(func: callable) -> callable:
     return inner
 
 
+@utils_logger_decorator
 def excel_file_opener(path_to_file: str) -> DataFrameType:
     """Принимает строку, содержащую путь к открываемому excel-файлу, возвращает объект DataFrame."""
 
@@ -46,6 +47,7 @@ def excel_file_opener(path_to_file: str) -> DataFrameType:
     return operations_data
 
 
+@utils_logger_decorator
 def format_date(date_string: str) -> str:
     """Преобразует формат строки даты из 'dd.mm.YYYY HH:MM:SS' в 'YYYY-mm-dd'"""
 
@@ -54,8 +56,9 @@ def format_date(date_string: str) -> str:
     return new_date
 
 
+@utils_logger_decorator
 def greeting_by_time() -> str:
-    """Возвращает строку приветствия в зависимости от времени суток, например, 'Добрй день!'"""
+    """Возвращает строку приветствия в зависимости от времени суток, например, 'Добрый день!'"""
 
     time_now = datetime.datetime.now()
     if 5 <= int(time_now.hour) < 11:
@@ -69,9 +72,10 @@ def greeting_by_time() -> str:
     return greeting
 
 
+@utils_logger_decorator
 def filter_by_date(data_base: DataFrameType, start_period: str, end_period: str) -> DataFrameType:
-    """Принимает объект DataFrame и две строки, соответстующие начальной дате и конечной дате периода.
-    Возвращает обект DataFrame с данными соответствующими переданному периоду."""
+    """Принимает объект DataFrame и две строки, соответствующие начальной дате и конечной дате периода.
+    Возвращает объект DataFrame с данными соответствующими переданному периоду."""
 
     data_base["formated_date"] = data_base["Дата операции"].apply(format_date)
     filtered_by_date_data = data_base.loc[
@@ -80,9 +84,10 @@ def filter_by_date(data_base: DataFrameType, start_period: str, end_period: str)
     return filtered_by_date_data
 
 
+@utils_logger_decorator
 def aggregate_by_card_number(data_base: DataFrameType) -> list:
-    """Принимает объект DataFrame, возвращает список словарей, соответствующих каждому намеру карты,
-    и содержащих следующую информацию: последние 4 цифры карты, валюту карты, суммарне расходы, кешбэк"""
+    """Принимает объект DataFrame, возвращает список словарей, соответствующих каждому номеру карты,
+    и содержащих следующую информацию: последние 4 цифры карты, валюту карты, суммарные расходы, кешбэк"""
 
     aggregated_data = (
         data_base.groupby(["Номер карты", "Валюта платежа"])
@@ -106,6 +111,7 @@ def aggregate_by_card_number(data_base: DataFrameType) -> list:
     return result
 
 
+@utils_logger_decorator
 def get_successful_transactions(data_base: DataFrameType) -> DataFrameType:
     """Принимает объект DataFrame, содержащий информацию о банковских транзакциях,
     возвращает объект DataFrame, содержащий только транзакции со статусом 'ОК'"""
@@ -114,6 +120,7 @@ def get_successful_transactions(data_base: DataFrameType) -> DataFrameType:
     return data_base
 
 
+@utils_logger_decorator
 def get_top_transactions_by_payment(data_base: DataFrameType) -> list:
     """Принимает объект DataFrame, возвращает список словарей 5ти транзакций с максимальной суммой платежа,
     содержащих следующую информацию: дату, сумму, категорию, описание операции"""
@@ -125,6 +132,8 @@ def get_top_transactions_by_payment(data_base: DataFrameType) -> list:
     result = list(sorted_data.to_dict(orient='index').values())
     return result
 
+
+@utils_logger_decorator
 def open_user_settings() -> dict:
     """Возвращает словарь со списками кодов валют и акций,
     актуальных для пользователя, из файла user_settings.json"""
@@ -134,6 +143,7 @@ def open_user_settings() -> dict:
         return result
 
 
+@utils_logger_decorator
 def get_currency_rates(requirements_dict: dict) -> list:
     """Принимает словарь, содержащий список кодов валют,
     совершает запрос курса каждой из указанных валют по отношению к рублю,
@@ -159,6 +169,7 @@ def get_currency_rates(requirements_dict: dict) -> list:
         return []
 
 
+@utils_logger_decorator
 def get_stock_prices(requirements_dict: dict) -> list:
     """Принимает словарь, содержащий список кодов валют,
     совершает запрос курса каждой из указанных валют по отношению к рублю,
