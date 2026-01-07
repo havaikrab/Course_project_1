@@ -1,6 +1,5 @@
 import pandas as pd
-from typing import TypeAlias, Optional
-from functools import wraps
+from typing import TypeAlias
 import datetime
 import logging
 import os
@@ -19,27 +18,6 @@ utils_logger.addHandler(utils_handler)
 utils_logger.setLevel(logging.DEBUG)
 
 
-def utils_logger_decorator(func: callable) -> callable:
-    """Производит логирование переданной функции"""
-
-    @wraps(func)
-    def inner(*args: tuple, **kwargs: dict) -> Optional[str | list | dict]:
-        """Оборачивает переданную выше функцию в шаблон логирования,
-        возвращает результат работы функции или пустую строку, если возникло исключение"""
-
-        utils_logger.info(f"Функция {func} вызвана с аргументами {args} {kwargs}")
-        try:
-            result = func(*args, **kwargs)
-            utils_logger.info(f"Результат работы функции {func} успешно возвращен")
-            return result
-        except Exception as exc:
-            utils_logger.error(f"В результате вызова функции {func} произошла ошибка {type(exc)}: {exc}")
-            return ""
-
-    return inner
-
-
-@utils_logger_decorator
 def excel_file_opener(path_to_file: str) -> DataFrameType:
     """Принимает строку, содержащую путь к открываемому excel-файлу, возвращает объект DataFrame."""
 
@@ -47,7 +25,6 @@ def excel_file_opener(path_to_file: str) -> DataFrameType:
     return operations_data
 
 
-@utils_logger_decorator
 def format_date(date_string: str) -> str:
     """Преобразует формат строки даты из 'dd.mm.YYYY HH:MM:SS' в 'YYYY-mm-dd'"""
 
@@ -56,7 +33,6 @@ def format_date(date_string: str) -> str:
     return new_date
 
 
-@utils_logger_decorator
 def greeting_by_time() -> str:
     """Возвращает строку приветствия в зависимости от времени суток, например, 'Добрый день!'"""
 
@@ -72,7 +48,6 @@ def greeting_by_time() -> str:
     return greeting
 
 
-@utils_logger_decorator
 def filter_by_date(data_base: DataFrameType, start_period: str, end_period: str) -> DataFrameType:
     """Принимает объект DataFrame и две строки, соответствующие начальной дате и конечной дате периода.
     Возвращает объект DataFrame с данными соответствующими переданному периоду."""
@@ -84,7 +59,6 @@ def filter_by_date(data_base: DataFrameType, start_period: str, end_period: str)
     return filtered_by_date_data
 
 
-@utils_logger_decorator
 def aggregate_by_card_number(data_base: DataFrameType) -> list:
     """Принимает объект DataFrame, возвращает список словарей, соответствующих каждому номеру карты,
     и содержащих следующую информацию: последние 4 цифры карты, валюту карты, суммарные расходы, кешбэк"""
@@ -111,7 +85,6 @@ def aggregate_by_card_number(data_base: DataFrameType) -> list:
     return result
 
 
-@utils_logger_decorator
 def get_successful_transactions(data_base: DataFrameType) -> DataFrameType:
     """Принимает объект DataFrame, содержащий информацию о банковских транзакциях,
     возвращает объект DataFrame, содержащий только транзакции со статусом 'ОК'"""
@@ -120,7 +93,6 @@ def get_successful_transactions(data_base: DataFrameType) -> DataFrameType:
     return data_base
 
 
-@utils_logger_decorator
 def get_top_transactions_by_payment(data_base: DataFrameType) -> list:
     """Принимает объект DataFrame, возвращает список словарей 5ти транзакций с максимальной суммой платежа,
     содержащих следующую информацию: дату, сумму, категорию, описание операции"""
@@ -133,7 +105,6 @@ def get_top_transactions_by_payment(data_base: DataFrameType) -> list:
     return result
 
 
-@utils_logger_decorator
 def open_user_settings() -> dict:
     """Возвращает словарь со списками кодов валют и акций,
     актуальных для пользователя, из файла user_settings.json"""
@@ -143,7 +114,6 @@ def open_user_settings() -> dict:
         return result
 
 
-@utils_logger_decorator
 def get_currency_rates(requirements_dict: dict) -> list:
     """Принимает словарь, содержащий список кодов валют,
     совершает запрос курса каждой из указанных валют по отношению к рублю,
@@ -169,7 +139,6 @@ def get_currency_rates(requirements_dict: dict) -> list:
         return []
 
 
-@utils_logger_decorator
 def get_stock_prices(requirements_dict: dict) -> list:
     """Принимает словарь, содержащий список кодов валют,
     совершает запрос курса каждой из указанных валют по отношению к рублю,
@@ -192,3 +161,20 @@ def get_stock_prices(requirements_dict: dict) -> list:
         else:
             utils_logger.warning(f"Неудачная попытка запроса курса акции, статус запроса {response.status_code}")
     return report_list
+
+
+def aggregate_by_cashback(data_base: DataFrameType, year: int, month: int) -> dict:
+    """Принимает объект DataFrame, и значения Год и Месяц, возвращает словарь содержащий:
+    ключи - категории транзакций в заданный период с кэшбэком, не равным 0,
+    значения - суммарный кэшбэк для каждого ключа-категории"""
+
+    period = datetime.datetime(year, month, 1)
+    period = str(period)[:7]
+
+    data_base = data_base.loc[:, ['Дата операции', 'Кэшбэк', 'Категория']]
+    data_base["formated_date"] = data_base["Дата операции"].apply(format_date)
+    data_base = data_base.loc[(data_base["formated_date"].str.startswith(period)) & data_base['Кэшбэк'].notnull()]
+
+    cashback_by_category = data_base.groupby('Категория')
+    cashback_by_category = cashback_by_category['Кэшбэк'].sum().to_dict()
+    return cashback_by_category

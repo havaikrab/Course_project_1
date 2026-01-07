@@ -6,23 +6,6 @@ from unittest.mock import patch, mock_open, call
 import pandas as pd
 
 
-
-def test_utils_logger_decorator():
-    @utils.utils_logger_decorator
-    def some_func(name):
-        return list(name)
-
-    assert some_func("Иван") == ["И", "в", "а", "н"]
-
-
-def test_utils_logger_decorator_error():
-    @utils.utils_logger_decorator
-    def error_func():
-        raise TypeError
-
-    assert error_func() == ""
-
-
 def test_excel_file_opener_file_not_found(wrong_path_to_file):
     with pytest.raises(FileNotFoundError):
         assert utils.excel_file_opener(wrong_path_to_file)
@@ -217,3 +200,15 @@ def test_get_stock_prices_invalid_response(mock_invalid_get, mock_invalid_env):
     assert utils.get_stock_prices(some_required_stocks) == []
     mock_invalid_get.assert_has_calls(expected_urls, any_order=False)
     mock_invalid_env.assert_called_with("stockprices_API_KEY")
+
+
+def test_aggregate_by_cashback(category_cashback_data):
+    assert utils.aggregate_by_cashback(category_cashback_data, 2022, 12) =={'Развлечения': 5, 'Лечение': 33}
+
+def test_aggregate_by_cashback_invalid_data_type(invalid_data):
+    with pytest.raises(AttributeError):
+      assert utils.aggregate_by_cashback(invalid_data, 2026, 1)
+
+def test_aggregate_by_cashback_no_key(data_invalid_keys):
+    with pytest.raises(KeyError):
+      assert utils.aggregate_by_cashback(data_invalid_keys, 2025, 2)
