@@ -109,7 +109,7 @@ def test_get_successful_transactions(status_test_data):
     assert utils.get_successful_transactions(status_test_data).to_dict(orient="list") == {
         "Номер карты": ["*1234", "*4321", "*4321"],
         "Сумма платежа": [100, -250.33, 200],
-        "Статус": ['OK', 'OK', 'OK']
+        "Статус": ["OK", "OK", "OK"],
     }
 
 
@@ -124,11 +124,25 @@ def test_get_successful_transactions_no_key(data_invalid_keys):
 
 
 def test_get_top_transactions_by_payment(top_transactions_data):
-    assert utils.get_top_transactions_by_payment(top_transactions_data) == [{"date": "11.10.2011", "amount": 10000, "currency": "RUB", "category": 'Зарплата', "description": 'ООО Бла-Бла'},
-                                                                            {"date": "07.07.2010", "amount": -3333, "currency": "RUB", "category": 'Лечение', "description": 'Лекарства'},
-                                                                            {"date": "28.05.2020", "amount": -555.11, "currency": "RUB", "category": 'Развлечения', "description": 'Театр'},
-                                                                            {"date": "06.07.2018", "amount": -250.33, "currency": "RUB", "category": 'Покупки', "description": 'Покупка'},
-                                                                            {"date": "23.10.2023", "amount": 200, "currency": "RUB", "category": 'Развлечения', "description": 'Лотерея'}]
+    assert utils.get_top_transactions_by_payment(top_transactions_data) == [
+        {
+            "date": "11.10.2011",
+            "amount": 10000,
+            "currency": "RUB",
+            "category": "Зарплата",
+            "description": "ООО Бла-Бла",
+        },
+        {"date": "07.07.2010", "amount": -3333, "currency": "RUB", "category": "Лечение", "description": "Лекарства"},
+        {
+            "date": "28.05.2020",
+            "amount": -555.11,
+            "currency": "RUB",
+            "category": "Развлечения",
+            "description": "Театр",
+        },
+        {"date": "06.07.2018", "amount": -250.33, "currency": "RUB", "category": "Покупки", "description": "Покупка"},
+        {"date": "23.10.2023", "amount": 200, "currency": "RUB", "category": "Развлечения", "description": "Лотерея"},
+    ]
 
 
 def test_get_top_transactions_by_payment_invalid_data_type(invalid_data):
@@ -141,74 +155,102 @@ def test_get_top_transactions_by_payment_no_key(data_invalid_keys):
         assert utils.get_successful_transactions(data_invalid_keys)
 
 
-mock_data = mock_open(read_data='{"Hello": ["Привет", "Здравствуйте", "Здарофф"], "Bye": ["Пока", "Прощай", "До свидания"]}')
+mock_data = mock_open(
+    read_data='{"Hello": ["Привет", "Здравствуйте", "Здарофф"], "Bye": ["Пока", "Прощай", "До свидания"]}'
+)
 
-@patch('builtins.open', mock_data)
+
+@patch("builtins.open", mock_data)
 def test_open_user_settings():
-    assert utils.open_user_settings() == {"Hello": ["Привет", "Здравствуйте", "Здарофф"], "Bye": ["Пока", "Прощай", "До свидания"]}
-    mock_data.assert_called_once_with('user_settings.json', 'r', encoding='utf-8')
+    assert utils.open_user_settings() == {
+        "Hello": ["Привет", "Здравствуйте", "Здарофф"],
+        "Bye": ["Пока", "Прощай", "До свидания"],
+    }
+    mock_data.assert_called_once_with("user_settings.json", "r", encoding="utf-8")
 
-@patch('os.getenv')
-@patch('requests.get')
+
+@patch("os.getenv")
+@patch("requests.get")
 def test_get_currency_rates(mock_get, mock_env):
-    mock_env.return_value = 'some_test_key'
+    mock_env.return_value = "some_test_key"
     mock_get.return_value.status_code = 200
-    mock_get.return_value.json.return_value = {'source': 'RUB', 'quotes': {'RUBTRY': 0.5483, 'RUBCNY': 0.0896, 'RUBJPY': 2.0000}}
-    required_rates = {'user_currencies': ['TRY', 'CNY', 'JPY'], 'user_stocks': ['AAPL', 'AMZN', 'GOOGL', 'MSFT', 'TSLA']}
-    assert utils.get_currency_rates(required_rates) == [{'currency': 'TRY', 'rate': 1.82}, {'currency': 'CNY', 'rate': 11.16}, {'currency': 'JPY', 'rate': 0.5}]
-    mock_get.assert_called_once_with("https://api.apilayer.com/currency_data/live?source=RUB&currencies=TRY,CNY,JPY", headers={"apikey": 'some_test_key'})
+    mock_get.return_value.json.return_value = {
+        "source": "RUB",
+        "quotes": {"RUBTRY": 0.5483, "RUBCNY": 0.0896, "RUBJPY": 2.0000},
+    }
+    required_rates = {
+        "user_currencies": ["TRY", "CNY", "JPY"],
+        "user_stocks": ["AAPL", "AMZN", "GOOGL", "MSFT", "TSLA"],
+    }
+    assert utils.get_currency_rates(required_rates) == [
+        {"currency": "TRY", "rate": 1.82},
+        {"currency": "CNY", "rate": 11.16},
+        {"currency": "JPY", "rate": 0.5},
+    ]
+    mock_get.assert_called_once_with(
+        "https://api.apilayer.com/currency_data/live?source=RUB&currencies=TRY,CNY,JPY",
+        headers={"apikey": "some_test_key"},
+    )
     mock_env.assert_called_once_with("exchangerates_API_KEY")
 
-@patch('os.getenv')
-@patch('requests.get')
+
+@patch("os.getenv")
+@patch("requests.get")
 def test_get_currency_rates_invalid_response(mock_get, mock_env):
-    mock_env.return_value = 'some_test_key'
+    mock_env.return_value = "some_test_key"
     mock_get.return_value.status_code = 401
-    required_rates = {'user_currencies': ['TRY', 'CNY', 'JPY'], 'user_stocks': ['AAPL', 'AMZN', 'GOOGL', 'MSFT', 'TSLA']}
+    required_rates = {
+        "user_currencies": ["TRY", "CNY", "JPY"],
+        "user_stocks": ["AAPL", "AMZN", "GOOGL", "MSFT", "TSLA"],
+    }
     assert utils.get_currency_rates(required_rates) == []
-    mock_get.assert_called_once_with("https://api.apilayer.com/currency_data/live?source=RUB&currencies=TRY,CNY,JPY", headers={"apikey": 'some_test_key'})
+    mock_get.assert_called_once_with(
+        "https://api.apilayer.com/currency_data/live?source=RUB&currencies=TRY,CNY,JPY",
+        headers={"apikey": "some_test_key"},
+    )
     mock_env.assert_called_once_with("exchangerates_API_KEY")
 
 
-@patch('os.getenv')
-@patch('requests.get')
+@patch("os.getenv")
+@patch("requests.get")
 def test_get_stock_prices(mock_get, mock_env):
-    mock_env.return_value = 'some_test_key'
+    mock_env.return_value = "some_test_key"
     mock_get.return_value.status_code = 200
-    some_response_data = [{'symbol': 'AAPL', 'ask': 150.12, 'bid': 149.12, 'timestamp': 1767607137439},
-    {'symbol': 'AMZN', 'ask': 3173.18, 'bid': 3170.18, 'timestamp': 1767607137439},
-    {'symbol': 'GOOGL', 'ask': 2742.39, 'bid': 2739.39, 'timestamp': 1767607137439}]
+    some_response_data = [
+        {"symbol": "AAPL", "ask": 150.12, "bid": 149.12, "timestamp": 1767607137439},
+        {"symbol": "AMZN", "ask": 3173.18, "bid": 3170.18, "timestamp": 1767607137439},
+        {"symbol": "GOOGL", "ask": 2742.39, "bid": 2739.39, "timestamp": 1767607137439},
+    ]
     mock_get.return_value.json.side_effect = some_response_data
-    required_stocks = {'user_currencies': ['TRY', 'CNY', 'JPY'], 'user_stocks': ['AAPL', 'AMZN', 'GOOGL']}
-    expected_calls = [call('https://api.finage.co.uk/last/stock/AAPL?apikey=some_test_key'), call().json(),
-                      call('https://api.finage.co.uk/last/stock/AMZN?apikey=some_test_key'), call().json(),
-                      call('https://api.finage.co.uk/last/stock/GOOGL?apikey=some_test_key'), call().json()]
-    assert utils.get_stock_prices(required_stocks) == [{'stock': 'AAPL', 'price': 150.12}, {'stock': 'AMZN', 'price': 3173.18}, {'stock': 'GOOGL', 'price': 2742.39}]
+    required_stocks = {"user_currencies": ["TRY", "CNY", "JPY"], "user_stocks": ["AAPL", "AMZN", "GOOGL"]}
+    expected_calls = [
+        call("https://api.finage.co.uk/last/stock/AAPL?apikey=some_test_key"),
+        call().json(),
+        call("https://api.finage.co.uk/last/stock/AMZN?apikey=some_test_key"),
+        call().json(),
+        call("https://api.finage.co.uk/last/stock/GOOGL?apikey=some_test_key"),
+        call().json(),
+    ]
+    assert utils.get_stock_prices(required_stocks) == [
+        {"stock": "AAPL", "price": 150.12},
+        {"stock": "AMZN", "price": 3173.18},
+        {"stock": "GOOGL", "price": 2742.39},
+    ]
     mock_get.assert_has_calls(expected_calls, any_order=False)
     mock_env.assert_called_with("stockprices_API_KEY")
 
 
-@patch('os.getenv')
-@patch('requests.get')
+@patch("os.getenv")
+@patch("requests.get")
 def test_get_stock_prices_invalid_response(mock_invalid_get, mock_invalid_env):
-    mock_invalid_env.return_value = 'some_test_key'
+    mock_invalid_env.return_value = "some_test_key"
     mock_invalid_get.return_value.status_code = 401
-    some_required_stocks = {'user_currencies': ['TRY', 'CNY', 'JPY'], 'user_stocks': ['AAPL', 'AMZN', 'GOOGL']}
-    expected_urls = [call('https://api.finage.co.uk/last/stock/AAPL?apikey=some_test_key'),
-                      call('https://api.finage.co.uk/last/stock/AMZN?apikey=some_test_key'),
-                      call('https://api.finage.co.uk/last/stock/GOOGL?apikey=some_test_key')]
+    some_required_stocks = {"user_currencies": ["TRY", "CNY", "JPY"], "user_stocks": ["AAPL", "AMZN", "GOOGL"]}
+    expected_urls = [
+        call("https://api.finage.co.uk/last/stock/AAPL?apikey=some_test_key"),
+        call("https://api.finage.co.uk/last/stock/AMZN?apikey=some_test_key"),
+        call("https://api.finage.co.uk/last/stock/GOOGL?apikey=some_test_key"),
+    ]
     assert utils.get_stock_prices(some_required_stocks) == []
     mock_invalid_get.assert_has_calls(expected_urls, any_order=False)
     mock_invalid_env.assert_called_with("stockprices_API_KEY")
-
-
-def test_aggregate_by_cashback(category_cashback_data):
-    assert utils.aggregate_by_cashback(category_cashback_data, 2022, 12) =={'Развлечения': 5, 'Лечение': 33}
-
-def test_aggregate_by_cashback_invalid_data_type(invalid_data):
-    with pytest.raises(AttributeError):
-      assert utils.aggregate_by_cashback(invalid_data, 2026, 1)
-
-def test_aggregate_by_cashback_no_key(data_invalid_keys):
-    with pytest.raises(KeyError):
-      assert utils.aggregate_by_cashback(data_invalid_keys, 2025, 2)

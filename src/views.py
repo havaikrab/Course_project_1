@@ -57,7 +57,7 @@ def main_page(date_now: str) -> str:
     get_stock_prices = views_logger_decorator(utils.get_stock_prices)
 
     date_object = datetime.datetime.strptime(date_now, "%Y-%m-%d %H:%M:%S")
-    start_date_object = date_object.replace(day=1, year=2021)   #исправить year
+    start_date_object = date_object.replace(day=1)
     start_period = start_date_object.strftime('%Y-%m-%d')
     end_period = date_now[:10]
 

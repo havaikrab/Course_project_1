@@ -1,0 +1,58 @@
+import datetime
+import pandas as pd
+import logging
+import os
+from functools import wraps
+from typing import Optional
+from typing import TypeAlias
+from src import utils
+
+DataFrameType: TypeAlias = pd.DataFrame
+
+
+services_logger = logging.getLogger("services_logger")
+os.makedirs("logs/", exist_ok=True)
+services_handler = logging.FileHandler("logs/services_logs.log", mode="w", encoding="utf-8")
+services_formatter = logging.Formatter("%(asctime)s %(filename)s %(levelname)s: %(message)s")
+services_handler.setFormatter(services_formatter)
+services_logger.addHandler(services_handler)
+services_logger.setLevel(logging.DEBUG)
+
+
+def services_logger_decorator(func: callable) -> callable:
+    """Производит логирование переданной функции"""
+
+    @wraps(func)
+    def inner(*args: tuple, **kwargs: dict) -> Optional[str | list | dict]:
+        """Оборачивает переданную выше функцию в шаблон логирования,
+        возвращает результат работы функции или пустую строку, если возникло исключение"""
+
+        services_logger.info(f"Функция {func} вызвана с аргументами {args} {kwargs}")
+        try:
+            result = func(*args, **kwargs)
+            services_logger.info(f"Результат работы функции {func} успешно возвращен")
+            return result
+        except Exception as exc:
+            services_logger.error(f"В результате вызова функции {func} произошла ошибка {type(exc)}: {exc}")
+            return ""
+
+    return inner
+
+
+def profitable_cashback(data_base: DataFrameType, year: int, month: int) -> dict:
+    """Принимает объект DataFrame, и значения Год и Месяц, возвращает словарь содержащий:
+    ключи - категории транзакций в заданный период с кэшбэком, не равным 0,
+    значения - суммарный кэшбэк для каждого ключа-категории"""
+
+    format_date = services_logger_decorator(utils.format_date)
+
+    period = datetime.datetime(year, month, 1)
+    period = str(period)[:7]
+
+    data_base = data_base.loc[:, ['Дата операции', 'Кэшбэк', 'Категория']]
+    data_base["formated_date"] = data_base["Дата операции"].apply(format_date)
+    data_base = data_base.loc[(data_base["formated_date"].str.startswith(period)) & data_base['Кэшбэк'].notnull()]
+
+    cashback_by_category = data_base.groupby('Категория')
+    cashback_by_category = cashback_by_category['Кэшбэк'].sum().to_dict()
+    return cashback_by_category

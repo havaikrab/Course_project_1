@@ -161,20 +161,3 @@ def get_stock_prices(requirements_dict: dict) -> list:
         else:
             utils_logger.warning(f"Неудачная попытка запроса курса акции, статус запроса {response.status_code}")
     return report_list
-
-
-def aggregate_by_cashback(data_base: DataFrameType, year: int, month: int) -> dict:
-    """Принимает объект DataFrame, и значения Год и Месяц, возвращает словарь содержащий:
-    ключи - категории транзакций в заданный период с кэшбэком, не равным 0,
-    значения - суммарный кэшбэк для каждого ключа-категории"""
-
-    period = datetime.datetime(year, month, 1)
-    period = str(period)[:7]
-
-    data_base = data_base.loc[:, ['Дата операции', 'Кэшбэк', 'Категория']]
-    data_base["formated_date"] = data_base["Дата операции"].apply(format_date)
-    data_base = data_base.loc[(data_base["formated_date"].str.startswith(period)) & data_base['Кэшбэк'].notnull()]
-
-    cashback_by_category = data_base.groupby('Категория')
-    cashback_by_category = cashback_by_category['Кэшбэк'].sum().to_dict()
-    return cashback_by_category
