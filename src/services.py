@@ -48,10 +48,10 @@ def profitable_cashback(data_base: DataFrameType, year: int, month: int) -> dict
     period = datetime.datetime(year, month, 1)
     period = str(period)[:7]
 
-    data_base = data_base.loc[:, ['Дата операции', 'Кэшбэк', 'Категория']]
+    data_base = data_base.loc[:, ["Дата операции", "Кэшбэк", "Категория"]]
     data_base["formated_date"] = data_base["Дата операции"].apply(format_date)
-    data_base = data_base.loc[(data_base["formated_date"].str.startswith(period)) & data_base['Кэшбэк'].notnull()]
+    data_base = data_base.loc[(data_base["formated_date"].str.startswith(period)) & data_base["Кэшбэк"].notnull()]
 
-    cashback_by_category = data_base.groupby('Категория')
-    cashback_by_category = cashback_by_category['Кэшбэк'].sum().to_dict()
+    cashback_by_category = data_base.groupby("Категория")
+    cashback_by_category = cashback_by_category["Кэшбэк"].sum().to_dict()
     return cashback_by_category

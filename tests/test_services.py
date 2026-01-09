@@ -10,12 +10,12 @@ def test_services_logger_decorator():
     assert some_func("Иван") == ["И", "в", "а", "н"]
 
 
-def test_utils_logger_decorator_error():
+def test_services_logger_decorator_error():
     @services.services_logger_decorator
     def error_func():
         raise TypeError
 
-    assert error_func() == ""
+    assert error_func() == "Ошибка обработки"
 
 
 def test_profitable_cashback(category_cashback_data):

@@ -5,7 +5,7 @@ from unittest.mock import patch
 from src import views
 
 
-def test_view_logger_decorator():
+def test_views_logger_decorator():
     @views.views_logger_decorator
     def some_func(name):
         return list(name)
@@ -13,12 +13,12 @@ def test_view_logger_decorator():
     assert some_func("Иван") == ["И", "в", "а", "н"]
 
 
-def test_utils_logger_decorator_error():
+def test_views_logger_decorator_error():
     @views.views_logger_decorator
     def error_func():
         raise TypeError
 
-    assert error_func() == ""
+    assert error_func() == "Ошибка обработки"
 
 
 @freeze_time("2020-01-23 23:55:00")
@@ -99,10 +99,34 @@ def test_main_page(mock_stocks, mock_currencies, mock_excel, mock_settings):
                 "category": "Переводы",
                 "description": "Подарок от родственников",
             },
-            {"date": "15.01.2020", "amount": 7000.0, "currency": "RUB", "category": "Переводы", "description": "Перевод"},
-            {"date": "08.01.2020", "amount": -4444.0, "currency": "RUB", "category": "Покупки", "description": "Покупка продуктов"},
-            {"date": "06.01.2020", "amount": 3000.0, "currency": "RUB", "category": "Переводы", "description": "Перевод"},
-            {"date": "04.01.2020", "amount": -2000.0, "currency": "RUB", "category": "Билеты", "description": "Поездка в санаторий"},
+            {
+                "date": "15.01.2020",
+                "amount": 7000.0,
+                "currency": "RUB",
+                "category": "Переводы",
+                "description": "Перевод",
+            },
+            {
+                "date": "08.01.2020",
+                "amount": -4444.0,
+                "currency": "RUB",
+                "category": "Покупки",
+                "description": "Покупка продуктов",
+            },
+            {
+                "date": "06.01.2020",
+                "amount": 3000.0,
+                "currency": "RUB",
+                "category": "Переводы",
+                "description": "Перевод",
+            },
+            {
+                "date": "04.01.2020",
+                "amount": -2000.0,
+                "currency": "RUB",
+                "category": "Билеты",
+                "description": "Поездка в санаторий",
+            },
         ],
         "currency_rates": [{"currency": "USD", "rate": 80.11}, {"currency": "EUR", "rate": 94.22}],
         "stock_prices": [{"stock": "AAPL", "price": 1111.11}, {"stock": "AMZN", "price": 2222.22}],
@@ -111,8 +135,5 @@ def test_main_page(mock_stocks, mock_currencies, mock_excel, mock_settings):
     assert views.main_page("2020-01-23 23:55:00") == json.dumps(result, indent=4, ensure_ascii=False)
     mock_stocks.assert_called_once_with({"user_currencies": ["USD", "EUR"], "user_stocks": ["AAPL", "AMZN"]})
     mock_currencies.assert_called_once_with({"user_currencies": ["USD", "EUR"], "user_stocks": ["AAPL", "AMZN"]})
-    mock_excel.assert_called_once_with('data/operations.xlsx')
+    mock_excel.assert_called_once_with("data/operations.xlsx")
     mock_settings.assert_called_once()
-
-
-

@@ -39,7 +39,7 @@ def reports_logger_decorator(func: callable) -> callable:
     return inner
 
 
-def write_to_file(filename: str = 'reports/reports.csv') -> callable:
+def write_to_file(filename: str = "reports/reports.csv") -> callable:
     """Декоратор, сохраняющий результат вызова декорированной функции в CSV-файл,
     принимает имя файла для записи в качестве аргумента,
     по умолчанию производит запись в файл reports/reports.csv в корне проекта"""
@@ -54,20 +54,22 @@ def write_to_file(filename: str = 'reports/reports.csv') -> callable:
 
             try:
                 result = func(*args, **kwargs)
-                result_to_write = result.to_dict(orient='split')
-                if '/' in filename:
-                    directory = filename.split('/')
-                    directory = '/'.join(directory[:-1])
+                result_to_write = result.to_dict(orient="split")
+                if "/" in filename:
+                    directory = filename.split("/")
+                    directory = "/".join(directory[:-1])
                     os.makedirs(directory, exist_ok=True)
-                with open(filename, 'a', newline='', encoding='utf-8') as file:
+                with open(filename, "a", newline="", encoding="utf-8") as file:
                     writer = csv.writer(file)
-                    writer.writerow(result_to_write['columns'])
-                    for i in result_to_write['data']:
+                    writer.writerow(result_to_write["columns"])
+                    for i in result_to_write["data"]:
                         writer.writerow(i)
                 return result
             except Exception:
-                return 'Ошибка обработки'
+                return "Ошибка обработки"
+
         return wrapper
+
     return decorator
 
 
@@ -80,14 +82,14 @@ def spending_by_category(data_base: pandas.DataFrame, category: str, date: Optio
         date = str(datetime.datetime.now())[:10]
     date_object = datetime.datetime.strptime(date, "%Y-%m-%d")
     if date_object.month < 4:
-        year = date_object.year - -1
+        year = date_object.year - 1
         month = date_object.month + 9
         start_date_object = date_object.replace(year=year, month=month)
     elif date_object.month == 5 and date_object.day == 29 and date_object.year % 4 == 0:
         start_date_object = date_object.replace(month=2, day=29)
     elif date_object.month == 5 and date_object.day > 28:
         start_date_object = date_object.replace(month=3, day=1)
-    elif str(date_object)[5:10] == '07-31' or str(date_object)[5:10] == '12-31':
+    elif str(date_object)[5:10] == "07-31" or str(date_object)[5:10] == "12-31":
         month = date_object.month - 2
         start_date_object = date_object.replace(month=month, day=1)
     else:
@@ -95,7 +97,11 @@ def spending_by_category(data_base: pandas.DataFrame, category: str, date: Optio
         start_date_object = date_object.replace(month=month)
     start_date = datetime.datetime.strftime(start_date_object, "%Y-%m-%d")
 
-    data_base['formated_date'] = data_base['Дата операции'].apply(utils.format_date)
-    filtered_data = data_base.loc[(data_base['formated_date'] <= date) & (data_base['formated_date'] >= start_date) & (data_base['Категория'] == category)]
-    del filtered_data['formated_date']
+    data_base["formated_date"] = data_base["Дата операции"].apply(utils.format_date)
+    filtered_data = data_base.loc[
+        (data_base["formated_date"] <= date)
+        & (data_base["formated_date"] >= start_date)
+        & (data_base["Категория"] == category)
+    ]
+    del filtered_data["formated_date"]
     return filtered_data

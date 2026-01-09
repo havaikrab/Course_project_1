@@ -39,7 +39,6 @@ def views_logger_decorator(func: callable) -> callable:
     return inner
 
 
-
 def main_page(date_now: str) -> str:
     """Принимает строку даты, возвращает словарь с ключами:
     приветствие в зависимости от времени суток,
@@ -60,11 +59,11 @@ def main_page(date_now: str) -> str:
 
     date_object = datetime.datetime.strptime(date_now, "%Y-%m-%d %H:%M:%S")
     start_date_object = date_object.replace(day=1)
-    start_period = start_date_object.strftime('%Y-%m-%d')
+    start_period = start_date_object.strftime("%Y-%m-%d")
     end_period = date_now[:10]
 
     user_settings = open_user_settings()
-    result_data = excel_file_opener('data/operations.xlsx')
+    result_data = excel_file_opener("data/operations.xlsx")
     result_data = filter_by_date(result_data, start_period, end_period)
     result_data = get_successful_transactions(result_data)
     result = dict.fromkeys(["greeting", "cards", "top_transactions", "currency_rates", "stock_prices"])
@@ -79,5 +78,3 @@ def main_page(date_now: str) -> str:
     result["stock_prices"] = stock_prices
     result = json.dumps(result, indent=4, ensure_ascii=False)
     return result
-
-
