@@ -1,13 +1,12 @@
 import datetime
-import pandas as pd
+import pandas
 import logging
 import os
 from functools import wraps
-from typing import Optional
-from typing import TypeAlias
-from src import utils
+from typing import Optional, TypeAlias
+from src import utils, reports
 
-DataFrameType: TypeAlias = pd.DataFrame
+DataFrameType: TypeAlias = pandas.DataFrame
 
 
 services_logger = logging.getLogger("services_logger")
@@ -23,7 +22,7 @@ def services_logger_decorator(func: callable) -> callable:
     """Производит логирование переданной функции"""
 
     @wraps(func)
-    def inner(*args: tuple, **kwargs: dict) -> Optional[str | list | dict]:
+    def inner(*args: tuple, **kwargs: dict) -> Optional[str | list | dict | DataFrameType]:
         """Оборачивает переданную выше функцию в шаблон логирования,
         возвращает результат работы функции или пустую строку, если возникло исключение"""
 
@@ -34,7 +33,7 @@ def services_logger_decorator(func: callable) -> callable:
             return result
         except Exception as exc:
             services_logger.error(f"В результате вызова функции {func} произошла ошибка {type(exc)}: {exc}")
-            return ""
+            return "Ошибка обработки"
 
     return inner
 
