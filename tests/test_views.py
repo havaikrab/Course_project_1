@@ -1,21 +1,27 @@
 import json
+from typing import Any, TypeAlias
+from unittest.mock import patch
+
 import pandas as pd
 from freezegun import freeze_time
-from unittest.mock import patch
+
 from src import views
 
 
-def test_views_logger_decorator():
+DataFrameType: TypeAlias = pd.DataFrame
+
+
+def test_views_logger_decorator() -> None:
     @views.views_logger_decorator
-    def some_func(name):
+    def some_func(name: str) -> list:
         return list(name)
 
     assert some_func("Иван") == ["И", "в", "а", "н"]
 
 
-def test_views_logger_decorator_error():
+def test_views_logger_decorator_error() -> None:
     @views.views_logger_decorator
-    def error_func():
+    def error_func() -> None:
         raise TypeError
 
     assert error_func() == "Ошибка обработки"
@@ -26,7 +32,7 @@ def test_views_logger_decorator_error():
 @patch("src.utils.excel_file_opener")
 @patch("src.utils.get_currency_rates")
 @patch("src.utils.get_stock_prices")
-def test_main_page(mock_stocks, mock_currencies, mock_excel, mock_settings):
+def test_main_page(mock_stocks: Any, mock_currencies: Any, mock_excel: Any, mock_settings: Any) -> None:
     mock_settings.return_value = {"user_currencies": ["USD", "EUR"], "user_stocks": ["AAPL", "AMZN"]}
     test_data = pd.DataFrame(
         {

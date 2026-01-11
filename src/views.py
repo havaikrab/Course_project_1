@@ -2,11 +2,13 @@ import datetime
 import json
 import logging
 import os
-import pandas
 from functools import wraps
-from typing import Optional, TypeAlias
+from typing import Any, Callable, TypeAlias
+
+import pandas
 
 from src import utils
+
 
 DataFrameType: TypeAlias = pandas.DataFrame
 
@@ -16,14 +18,14 @@ views_handler = logging.FileHandler("logs/views_logs.log", mode="w", encoding="u
 views_formatter = logging.Formatter("%(asctime)s %(filename)s %(levelname)s: %(message)s")
 views_handler.setFormatter(views_formatter)
 views_logger.addHandler(views_handler)
-views_logger.setLevel(logging.DEBUG)
+views_logger.setLevel(logging.WARNING)
 
 
-def views_logger_decorator(func: callable) -> callable:
+def views_logger_decorator(func: Callable) -> Callable:
     """Производит логирование переданной функции"""
 
     @wraps(func)
-    def inner(*args: tuple, **kwargs: dict) -> Optional[str | list | dict | DataFrameType]:
+    def inner(*args: tuple, **kwargs: dict) -> Any:
         """Оборачивает переданную выше функцию в шаблон логирования,
         возвращает результат работы функции или пустую строку, если возникло исключение"""
 
@@ -76,5 +78,5 @@ def main_page(date_now: str) -> str:
     result["currency_rates"] = currencies_rates
     stock_prices = get_stock_prices(user_settings)
     result["stock_prices"] = stock_prices
-    result = json.dumps(result, indent=4, ensure_ascii=False)
-    return result
+    result_json = json.dumps(result, indent=4, ensure_ascii=False)
+    return result_json

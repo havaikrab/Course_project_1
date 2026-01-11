@@ -1,11 +1,14 @@
+import csv
 import datetime
-import pandas
 import logging
 import os
-import csv
 from functools import wraps
-from typing import Optional, TypeAlias
+from typing import Any, Callable, Optional, TypeAlias
+
+import pandas
+
 from src import utils
+
 
 DataFrameType: TypeAlias = pandas.DataFrame
 
@@ -16,14 +19,14 @@ reports_handler = logging.FileHandler("logs/reports_logs.log", mode="w", encodin
 reports_formatter = logging.Formatter("%(asctime)s %(filename)s %(levelname)s: %(message)s")
 reports_handler.setFormatter(reports_formatter)
 reports_logger.addHandler(reports_handler)
-reports_logger.setLevel(logging.DEBUG)
+reports_logger.setLevel(logging.WARNING)
 
 
-def reports_logger_decorator(func: callable) -> callable:
+def reports_logger_decorator(func: Callable) -> Callable:
     """Производит логирование переданной функции"""
 
     @wraps(func)
-    def inner(*args: tuple, **kwargs: dict) -> Optional[str | list | dict | DataFrameType]:
+    def inner(*args: tuple, **kwargs: dict) -> Any:
         """Оборачивает переданную выше функцию в шаблон логирования,
         возвращает результат работы функции или пустую строку, если возникло исключение"""
 
@@ -39,16 +42,16 @@ def reports_logger_decorator(func: callable) -> callable:
     return inner
 
 
-def write_to_file(filename: str = "reports/reports.csv") -> callable:
+def write_to_file(filename: str = "reports/reports.csv") -> Callable:
     """Декоратор, сохраняющий результат вызова декорированной функции в CSV-файл,
     принимает имя файла для записи в качестве аргумента,
     по умолчанию производит запись в файл reports/reports.csv в корне проекта"""
 
-    def decorator(func: callable) -> callable:
+    def decorator(func: Callable) -> Callable:
         """Декоратор, принимает декорируемую функцию в качестве аргумента"""
 
         @wraps(func)
-        def wrapper(*args: tuple, **kwargs: dict) -> Optional[DataFrameType | str]:
+        def wrapper(*args: tuple, **kwargs: dict) -> Any:
             """Декоратор, принимающий аргументы, передаваемые оборачиваемой функции,
             возвращает результат вызова функции, а также записывает этот результат в вышеуказанный файл"""
 
@@ -56,8 +59,8 @@ def write_to_file(filename: str = "reports/reports.csv") -> callable:
                 result = func(*args, **kwargs)
                 result_to_write = result.to_dict(orient="split")
                 if "/" in filename:
-                    directory = filename.split("/")
-                    directory = "/".join(directory[:-1])
+                    directory_list = filename.split("/")
+                    directory = "/".join(directory_list[:-1])
                     os.makedirs(directory, exist_ok=True)
                 with open(filename, "a", newline="", encoding="utf-8") as file:
                     writer = csv.writer(file)
@@ -103,5 +106,5 @@ def spending_by_category(data_base: pandas.DataFrame, category: str, date: Optio
         & (data_base["formated_date"] >= start_date)
         & (data_base["Категория"] == category)
     ]
-    del filtered_data["formated_date"]
+    filtered_data = filtered_data.drop(labels=["formated_date"], axis=1)
     return filtered_data

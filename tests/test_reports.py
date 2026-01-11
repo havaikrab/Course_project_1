@@ -1,33 +1,35 @@
-from fileinput import filename
+from typing import TypeAlias
 
-import pytest
-import pandas as pd
 import numpy
-from src import reports
+import pandas as pd
+import pytest
 from freezegun import freeze_time
 
-from tests.conftest import some_test_data
+from src import reports
 
 
-def test_reports_logger_decorator():
+DataFrameType: TypeAlias = pd.DataFrame
+
+
+def test_reports_logger_decorator() -> None:
     @reports.reports_logger_decorator
-    def some_func(name):
+    def some_func(name: str) -> list:
         return list(name)
 
     assert some_func("Иван") == ["И", "в", "а", "н"]
 
 
-def test_reports_logger_decorator_error():
+def test_reports_logger_decorator_error() -> None:
     @reports.reports_logger_decorator
-    def error_func():
+    def error_func() -> None:
         raise TypeError
 
     assert error_func() == "Ошибка обработки"
 
 
-def test_write_to_file_default_filename(some_test_data):
+def test_write_to_file_default_filename(some_test_data: DataFrameType) -> None:
     @reports.write_to_file()
-    def filter_by_card_number(data_base):
+    def filter_by_card_number(data_base: DataFrameType) -> DataFrameType:
         filtered_data = data_base.loc[data_base["Номер карты"] == "*1234"]
         return filtered_data
 
@@ -45,18 +47,18 @@ def test_write_to_file_default_filename(some_test_data):
     assert result_data.reset_index(drop=True).equals(expected_data.reset_index(drop=True))
 
 
-def test_write_to_file_error(data_invalid_keys):
+def test_write_to_file_error(data_invalid_keys: DataFrameType) -> None:
     @reports.write_to_file()
-    def filter_by_card_number(data_base):
+    def filter_by_card_number(data_base: DataFrameType) -> DataFrameType:
         filtered_data = data_base.loc[data_base["Номер карты"] == "*1234"]
         return filtered_data
 
     assert filter_by_card_number(data_invalid_keys) == "Ошибка обработки"
 
 
-def test_write_to_file_user_filename(some_test_data):
+def test_write_to_file_user_filename(some_test_data: DataFrameType) -> None:
     @reports.write_to_file("test_report.csv")
-    def filter_by_card_number(data_base):
+    def filter_by_card_number(data_base: DataFrameType) -> DataFrameType:
         filtered_data = data_base.loc[data_base["Номер карты"] == "*1234"]
         return filtered_data
 
@@ -199,7 +201,7 @@ def test_write_to_file_user_filename(some_test_data):
         ),
     ],
 )
-def test_spending_by_category(data_base, category, date, expected):
+def test_spending_by_category(data_base: DataFrameType, category: str, date: str, expected: dict) -> None:
     assert (
         reports.spending_by_category(data_base, category, date)
         .reset_index(drop=True)

@@ -1,11 +1,13 @@
-import pandas as pd
-from typing import TypeAlias
 import datetime
+import json
 import logging
 import os
-import json
+from typing import Dict, TypeAlias
+
+import pandas as pd
 import requests
 from dotenv import load_dotenv
+
 
 DataFrameType: TypeAlias = pd.DataFrame
 
@@ -15,7 +17,7 @@ utils_handler = logging.FileHandler("logs/utils_logs.log", mode="w", encoding="u
 utils_formatter = logging.Formatter("%(asctime)s %(filename)s %(levelname)s: %(message)s")
 utils_handler.setFormatter(utils_formatter)
 utils_logger.addHandler(utils_handler)
-utils_logger.setLevel(logging.DEBUG)
+utils_logger.setLevel(logging.WARNING)
 
 
 def excel_file_opener(path_to_file: str) -> DataFrameType:
@@ -63,26 +65,22 @@ def aggregate_by_card_number(data_base: DataFrameType) -> list:
     """Принимает объект DataFrame, возвращает список словарей, соответствующих каждому номеру карты,
     и содержащих следующую информацию: последние 4 цифры карты, валюту карты, суммарные расходы, кешбэк"""
 
-    aggregated_data = (
-        data_base.groupby(["Номер карты", "Валюта платежа"])
-        .agg({"Сумма платежа": "sum", "Кэшбэк": "sum"})
-        .to_dict(orient="index")
-    )
-    result = dict.fromkeys(data_base.groupby("Номер карты").groups)
-    for key in result.keys():
-        result[key] = {"last_digits": str(key), "currencies": {}}
-        for currency in aggregated_data.keys():
-            if currency[0] == key:
-                result[key]["currencies"].update(
-                    {
-                        currency[1]: {
-                            "total_spent": round(aggregated_data[currency]["Сумма платежа"], 2),
-                            "cashback": round(aggregated_data[currency]["Кэшбэк"], 2),
-                        }
-                    }
-                )
-    result = list(result.values())
-    return result
+    data_base = data_base.loc[data_base["Номер карты"].notnull()]
+    card_numbers = list(data_base["Номер карты"].unique())
+    result_list = list()
+    for number in card_numbers:
+        data_by_card = data_base[data_base["Номер карты"] == number]
+        card_dict = {"last_digits": number, "currencies": {}}
+        currencies_by_card = list(data_by_card["Валюта платежа"].unique())
+        for currency in currencies_by_card:
+            card_dict["currencies"][currency] = {}
+            data_by_card_currency = data_by_card.loc[data_by_card["Валюта платежа"] == currency]
+            total_spent = data_by_card_currency["Сумма платежа"].sum()
+            cashback = data_by_card_currency["Кэшбэк"].sum()
+            card_dict["currencies"][currency]["total_spent"] = round(float(total_spent), 2)
+            card_dict["currencies"][currency]["cashback"] = round(float(cashback), 2)
+        result_list.append(card_dict)
+    return result_list
 
 
 def get_successful_transactions(data_base: DataFrameType) -> DataFrameType:
@@ -119,16 +117,17 @@ def open_user_settings() -> dict:
     актуальных для пользователя, из файла user_settings.json"""
 
     with open("user_settings.json", "r", encoding="utf-8") as file:
-        result = json.load(file)
+        result = dict(json.load(file))
         return result
 
 
-def get_currency_rates(requirements_dict: dict) -> list:
+def get_currency_rates(requirements_dict: Dict[str, list]) -> list:
     """Принимает словарь, содержащий список кодов валют,
     совершает запрос курса каждой из указанных валют по отношению к рублю,
     возвращает список словарей с курсами указанных валют"""
 
-    required_currencies = ",".join(requirements_dict.get("user_currencies"))
+    required_currencies_list: list[str] = requirements_dict.get("user_currencies", [])
+    required_currencies: str = ",".join(required_currencies_list)
     load_dotenv()
     api_key = os.getenv("exchangerates_API_KEY")
     headers = {"apikey": api_key}
@@ -153,7 +152,7 @@ def get_stock_prices(requirements_dict: dict) -> list:
     совершает запрос курса каждой из указанных валют по отношению к рублю,
     возвращает список словарей с курсами указанных валют"""
 
-    required_stocks = requirements_dict.get("user_stocks")
+    required_stocks = requirements_dict.get("user_stocks", [])
     load_dotenv()
     api_key = os.getenv("stockprices_API_KEY")
     report_list = list()

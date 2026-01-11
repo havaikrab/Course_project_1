@@ -1,14 +1,19 @@
-import pytest
+from typing import TypeAlias
+
 import pandas as pd
+import pytest
+
+
+DataFrameType: TypeAlias = pd.DataFrame
 
 
 @pytest.fixture
-def wrong_path_to_file():
+def wrong_path_to_file() -> str:
     return "path_to/file_not_exist.txt"
 
 
 @pytest.fixture
-def some_test_data():
+def some_test_data() -> DataFrameType:
     data = {
         "Дата операции": ["30.12.2015 19:18:22", "06.07.2018 14:29:32", "28.05.2020 19:44:22", "23.10.2023 16:02:39"],
         "Номер карты": ["*1234", "*4321", "*1234", "*4321"],
@@ -20,12 +25,12 @@ def some_test_data():
 
 
 @pytest.fixture
-def invalid_data():
-    return ""
+def invalid_data() -> DataFrameType:
+    return pd.DataFrame()
 
 
 @pytest.fixture
-def data_invalid_keys():
+def data_invalid_keys() -> DataFrameType:
     data = {
         "дата_операции": ["30.12.2015 19:18:22", "06.07.2018 14:29:32", "28.05.2020 19:44:22", "23.10.2023 16:02:39"],
         "номер_карты": ["*1234", "*4321", "*1234", "*4321"],
@@ -36,7 +41,7 @@ def data_invalid_keys():
 
 
 @pytest.fixture
-def status_test_data():
+def status_test_data() -> DataFrameType:
     data = {
         "Номер карты": ["*1234", "*4321", "*1234", "*4321"],
         "Сумма платежа": [100, -250.33, -555.11, 200],
@@ -46,7 +51,7 @@ def status_test_data():
 
 
 @pytest.fixture
-def top_transactions_data():
+def top_transactions_data() -> DataFrameType:
     data = {
         "Дата операции": [
             "30.12.2015 19:18:22",
@@ -77,7 +82,7 @@ def top_transactions_data():
 
 
 @pytest.fixture
-def category_cashback_data():
+def category_cashback_data() -> DataFrameType:
     data = {
         "Дата операции": [
             "30.12.2022 19:18:22",
