@@ -1,9 +1,9 @@
-import csv
 import datetime
+import json
 import logging
 import os
 from functools import wraps
-from typing import Any, Callable, Optional, TypeAlias
+from typing import Any, Callable, Dict, Optional, TypeAlias
 
 import pandas
 
@@ -42,10 +42,10 @@ def reports_logger_decorator(func: Callable) -> Callable:
     return inner
 
 
-def write_to_file(filename: str = "reports/reports.csv") -> Callable:
-    """Декоратор, сохраняющий результат вызова декорированной функции в CSV-файл,
+def write_to_file(filename: str = "reports\\reports.json") -> Callable:
+    """Декоратор, сохраняющий результат вызова декорированной функции в файл,
     принимает имя файла для записи в качестве аргумента,
-    по умолчанию производит запись в файл reports/reports.csv в корне проекта"""
+    по умолчанию производит запись в файл reports/reports.json в корне проекта"""
 
     def decorator(func: Callable) -> Callable:
         """Декоратор, принимает декорируемую функцию в качестве аргумента"""
@@ -57,29 +57,28 @@ def write_to_file(filename: str = "reports/reports.csv") -> Callable:
 
             try:
                 result = func(*args, **kwargs)
-                result_to_write = result.to_dict(orient="split")
-                if "/" in filename:
-                    directory_list = filename.split("/")
-                    directory = "/".join(directory_list[:-1])
+                if "\\" in filename:
+                    directory_list = filename.split("\\")
+                    directory = "\\".join(directory_list[:-1])
                     os.makedirs(directory, exist_ok=True)
-                with open(filename, "a", newline="", encoding="utf-8") as file:
-                    writer = csv.writer(file)
-                    writer.writerow(result_to_write["columns"])
-                    for i in result_to_write["data"]:
-                        writer.writerow(i)
+                with open(filename, "w", encoding="utf-8") as file:
+                    file.write(result)
                 return result
             except Exception:
-                return "Ошибка обработки"
+                return json.dumps("Ошибка обработки", ensure_ascii=False)
 
         return wrapper
 
     return decorator
 
 
-def spending_by_category(data_base: pandas.DataFrame, category: str, date: Optional[str] = None) -> pandas.DataFrame:
+def spending_by_category(data_base: pandas.DataFrame, category: str, date: Optional[str] = None) -> str:
     """Принимает объект DateFrame, строку с названием категории и соответствующего столбца в DataFrame и, опционально,
     строку даты в формате YYYY-mm-dd. Возвращает DataFrame, отфильтрованный по названию категории и за 3 месяца
     до указанной даты. Если дата не указана, то по умолчанию параметр принимается равным настоящей дате."""
+
+    get_successful_transactions = reports_logger_decorator(utils.get_successful_transactions)
+    format_date = reports_logger_decorator(utils.format_date)
 
     if not date:
         date = str(datetime.datetime.now())[:10]
@@ -100,11 +99,25 @@ def spending_by_category(data_base: pandas.DataFrame, category: str, date: Optio
         start_date_object = date_object.replace(month=month)
     start_date = datetime.datetime.strftime(start_date_object, "%Y-%m-%d")
 
-    data_base["formated_date"] = data_base["Дата операции"].apply(utils.format_date)
+    data_base["formated_date"] = data_base["Дата операции"].apply(format_date)
     filtered_data = data_base.loc[
         (data_base["formated_date"] <= date)
         & (data_base["formated_date"] >= start_date)
-        & (data_base["Категория"] == category)
+        & (data_base["Категория"].str.lower() == category)
     ]
-    filtered_data = filtered_data.drop(labels=["formated_date"], axis=1)
-    return filtered_data
+    filtered_data = get_successful_transactions(filtered_data)
+
+    currency_list = list(filtered_data["Валюта платежа"].unique())
+    spent_dict: Dict[str, Any] = {"category": category, "currency_spent": {}}
+    for currency in currency_list:
+        filtered_by_currency_data = filtered_data[filtered_data["Валюта платежа"] == currency]
+        total_currency_spent = filtered_by_currency_data["Сумма платежа"].sum()
+        result_data_dict = filtered_by_currency_data[
+            ["Дата операции", "Номер карты", "Сумма платежа", "Описание"]
+        ].to_dict(orient="records")
+        spent_dict["currency_spent"][currency] = {
+            "total_spent": round(float(total_currency_spent), 2),
+            "operations": result_data_dict,
+        }
+
+    return json.dumps(spent_dict, indent=4, ensure_ascii=False)

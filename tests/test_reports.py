@@ -1,6 +1,6 @@
+import json
 from typing import TypeAlias
 
-import numpy
 import pandas as pd
 import pytest
 from freezegun import freeze_time
@@ -27,24 +27,15 @@ def test_reports_logger_decorator_error() -> None:
     assert error_func() == "Ошибка обработки"
 
 
-def test_write_to_file_default_filename(some_test_data: DataFrameType) -> None:
+def test_write_to_file_default_filename() -> None:
     @reports.write_to_file()
-    def filter_by_card_number(data_base: DataFrameType) -> DataFrameType:
-        filtered_data = data_base.loc[data_base["Номер карты"] == "*1234"]
-        return filtered_data
+    def greeting() -> str:
+        return json.dumps({"Привет": "Hello"})
 
-    expected_data = pd.DataFrame(
-        {
-            "Дата операции": ["30.12.2015 19:18:22", "28.05.2020 19:44:22"],
-            "Номер карты": ["*1234", "*1234"],
-            "Сумма платежа": [100, -555.11],
-            "Валюта платежа": ["RUB", "RUB"],
-            "Кэшбэк": [numpy.nan, 5],
-        }
-    )
-    result_data = filter_by_card_number(some_test_data)
-
-    assert result_data.reset_index(drop=True).equals(expected_data.reset_index(drop=True))
+    assert greeting() == json.dumps({"Привет": "Hello"})
+    with open("reports/reports.json", "r", encoding="utf-8") as file:
+        result = file.read()
+    assert result == json.dumps({"Привет": "Hello"})
 
 
 def test_write_to_file_error(data_invalid_keys: DataFrameType) -> None:
@@ -53,36 +44,18 @@ def test_write_to_file_error(data_invalid_keys: DataFrameType) -> None:
         filtered_data = data_base.loc[data_base["Номер карты"] == "*1234"]
         return filtered_data
 
-    assert filter_by_card_number(data_invalid_keys) == "Ошибка обработки"
+    assert filter_by_card_number(data_invalid_keys) == '"Ошибка обработки"'
 
 
 def test_write_to_file_user_filename(some_test_data: DataFrameType) -> None:
-    @reports.write_to_file("test_report.csv")
-    def filter_by_card_number(data_base: DataFrameType) -> DataFrameType:
-        filtered_data = data_base.loc[data_base["Номер карты"] == "*1234"]
-        return filtered_data
+    @reports.write_to_file("test_report.txt")
+    def greeting() -> str:
+        return json.dumps({"Привет": "Hello"})
 
-    expected_data = pd.DataFrame(
-        {
-            "Дата операции": ["30.12.2015 19:18:22", "28.05.2020 19:44:22"],
-            "Номер карты": ["*1234", "*1234"],
-            "Сумма платежа": [100, -555.11],
-            "Валюта платежа": ["RUB", "RUB"],
-            "Кэшбэк": [numpy.nan, 5],
-        }
-    )
-    result_data = filter_by_card_number(some_test_data)
-    with open("test_report.csv", "r", encoding="utf-8") as file:
-        written_data = file.read()
-        last_record = written_data.split("\n")[-4:]
-
-    assert result_data.reset_index(drop=True).equals(expected_data.reset_index(drop=True))
-    assert last_record == [
-        "Дата операции,Номер карты,Сумма платежа,Валюта платежа,Кэшбэк",
-        "30.12.2015 19:18:22,*1234,100.0,RUB,nan",
-        "28.05.2020 19:44:22,*1234,-555.11,RUB,5.0",
-        "",
-    ]
+    assert greeting() == json.dumps({"Привет": "Hello"})
+    with open("test_report.txt", "r", encoding="utf-8") as file:
+        result = file.read()
+    assert result == json.dumps({"Привет": "Hello"})
 
 
 @freeze_time("2000-05-29 11:11:11")
@@ -100,15 +73,41 @@ def test_write_to_file_user_filename(some_test_data: DataFrameType) -> None:
                         "31.05.2019 13:14:15",
                     ],
                     "Категория": ["Покупки", "Покупки", "Зарплата", "Покупки", "Покупки"],
-                    "Сумма": [100, 200, 300, 400, 500],
+                    "Сумма платежа": [100, 200, 300, 400, 500],
+                    "Валюта платежа": ["RUB", "RUB", "RUB", "USD", "RUB"],
+                    "Описание": ["DNS", "Магнит", "ООО Бла-Бла", "Ali-Express", "Пятерочка"],
+                    "Статус": ["OK", "OK", "FAILED", "OK", "OK"],
+                    "Номер карты": ["*1234", "*1234", "*1234", "*4321", "*1234"],
                 }
             ),
-            "Покупки",
+            "покупки",
             "2019-05-31",
             {
-                "Дата операции": ["31.03.2019 10:11:12", "31.05.2019 13:14:15"],
-                "Категория": ["Покупки", "Покупки"],
-                "Сумма": [400, 500],
+                "category": "покупки",
+                "currency_spent": {
+                    "USD": {
+                        "total_spent": 400.0,
+                        "operations": [
+                            {
+                                "Дата операции": "31.03.2019 10:11:12",
+                                "Номер карты": "*4321",
+                                "Сумма платежа": 400,
+                                "Описание": "Ali-Express",
+                            }
+                        ],
+                    },
+                    "RUB": {
+                        "total_spent": 500.0,
+                        "operations": [
+                            {
+                                "Дата операции": "31.05.2019 13:14:15",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 500,
+                                "Описание": "Пятерочка",
+                            }
+                        ],
+                    },
+                },
             },
         ),
         (
@@ -122,15 +121,36 @@ def test_write_to_file_user_filename(some_test_data: DataFrameType) -> None:
                         "31.05.2019 13:14:15",
                     ],
                     "Категория": ["Покупки", "Покупки", "Зарплата", "Покупки", "Покупки"],
-                    "Сумма": [100, 200, 300, 400, 500],
+                    "Сумма платежа": [100, 200, 300, 400, 500],
+                    "Валюта платежа": ["RUB", "RUB", "RUB", "USD", "RUB"],
+                    "Описание": ["DNS", "Магнит", "ООО Бла-Бла", "Ali-Express", "Пятерочка"],
+                    "Статус": ["OK", "OK", "FAILED", "OK", "OK"],
+                    "Номер карты": ["*1234", "*1234", "*1234", "*4321", "*1234"],
                 }
             ),
-            "Покупки",
+            "покупки",
             "2018-01-31",
             {
-                "Дата операции": ["31.10.2017 01:02:03", "16.11.2017 04:05:06"],
-                "Категория": ["Покупки", "Покупки"],
-                "Сумма": [100, 200],
+                "category": "покупки",
+                "currency_spent": {
+                    "RUB": {
+                        "total_spent": 300.0,
+                        "operations": [
+                            {
+                                "Дата операции": "31.10.2017 01:02:03",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 100,
+                                "Описание": "DNS",
+                            },
+                            {
+                                "Дата операции": "16.11.2017 04:05:06",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 200,
+                                "Описание": "Магнит",
+                            },
+                        ],
+                    }
+                },
             },
         ),
         (
@@ -144,15 +164,41 @@ def test_write_to_file_user_filename(some_test_data: DataFrameType) -> None:
                         "31.08.2016 13:14:15",
                     ],
                     "Категория": ["Покупки", "Покупки", "Зарплата", "Покупки", "Покупки"],
-                    "Сумма": [100, 200, 300, 400, 500],
+                    "Сумма платежа": [100, 200, 300, 400, 500],
+                    "Валюта платежа": ["RUB", "RUB", "RUB", "USD", "RUB"],
+                    "Описание": ["DNS", "Магнит", "ООО Бла-Бла", "Ali-Express", "Пятерочка"],
+                    "Статус": ["OK", "OK", "FAILED", "OK", "OK"],
+                    "Номер карты": ["*1234", "*1234", "*1234", "*4321", "*1234"],
                 }
             ),
-            "Покупки",
+            "покупки",
             "2016-07-31",
             {
-                "Дата операции": ["31.05.2016 04:05:06", "31.07.2016 10:11:12"],
-                "Категория": ["Покупки", "Покупки"],
-                "Сумма": [200, 400],
+                "category": "покупки",
+                "currency_spent": {
+                    "RUB": {
+                        "total_spent": 200.0,
+                        "operations": [
+                            {
+                                "Дата операции": "31.05.2016 04:05:06",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 200,
+                                "Описание": "Магнит",
+                            }
+                        ],
+                    },
+                    "USD": {
+                        "total_spent": 400.0,
+                        "operations": [
+                            {
+                                "Дата операции": "31.07.2016 10:11:12",
+                                "Номер карты": "*4321",
+                                "Сумма платежа": 400,
+                                "Описание": "Ali-Express",
+                            }
+                        ],
+                    },
+                },
             },
         ),
         (
@@ -166,15 +212,47 @@ def test_write_to_file_user_filename(some_test_data: DataFrameType) -> None:
                         "31.08.2016 13:14:15",
                     ],
                     "Категория": ["Покупки", "Покупки", "Зарплата", "Покупки", "Покупки"],
-                    "Сумма": [100, 200, 300, 400, 500],
+                    "Сумма платежа": [100, 200, 300, 400, 500],
+                    "Валюта платежа": ["RUB", "RUB", "RUB", "USD", "RUB"],
+                    "Описание": ["DNS", "Магнит", "ООО Бла-Бла", "Ali-Express", "Пятерочка"],
+                    "Статус": ["OK", "OK", "FAILED", "OK", "OK"],
+                    "Номер карты": ["*1234", "*1234", "*1234", "*4321", "*1234"],
                 }
             ),
-            "Покупки",
+            "покупки",
             "2016-04-15",
             {
-                "Дата операции": ["15.01.2016 01:02:03", "29.02.2016 04:05:06", "15.04.2016 10:11:12"],
-                "Категория": ["Покупки", "Покупки", "Покупки"],
-                "Сумма": [100, 200, 400],
+                "category": "покупки",
+                "currency_spent": {
+                    "RUB": {
+                        "total_spent": 300.0,
+                        "operations": [
+                            {
+                                "Дата операции": "15.01.2016 01:02:03",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 100,
+                                "Описание": "DNS",
+                            },
+                            {
+                                "Дата операции": "29.02.2016 04:05:06",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 200,
+                                "Описание": "Магнит",
+                            },
+                        ],
+                    },
+                    "USD": {
+                        "total_spent": 400.0,
+                        "operations": [
+                            {
+                                "Дата операции": "15.04.2016 10:11:12",
+                                "Номер карты": "*4321",
+                                "Сумма платежа": 400,
+                                "Описание": "Ali-Express",
+                            }
+                        ],
+                    },
+                },
             },
         ),
         (
@@ -188,22 +266,52 @@ def test_write_to_file_user_filename(some_test_data: DataFrameType) -> None:
                         "29.05.2000 13:14:15",
                     ],
                     "Категория": ["Покупки", "Покупки", "Зарплата", "Покупки", "Покупки"],
-                    "Сумма": [100, 200, 300, 400, 500],
+                    "Сумма платежа": [100, 200, 300, 400, 500],
+                    "Валюта платежа": ["RUB", "RUB", "RUB", "USD", "RUB"],
+                    "Описание": ["DNS", "Магнит", "ООО Бла-Бла", "Ali-Express", "Пятерочка"],
+                    "Статус": ["OK", "OK", "FAILED", "OK", "OK"],
+                    "Номер карты": ["*1234", "*1234", "*1234", "*4321", "*1234"],
                 }
             ),
-            "Покупки",
+            "покупки",
             None,
             {
-                "Дата операции": ["29.02.2000 04:05:06", "30.04.2000 10:11:12", "29.05.2000 13:14:15"],
-                "Категория": ["Покупки", "Покупки", "Покупки"],
-                "Сумма": [200, 400, 500],
+                "category": "покупки",
+                "currency_spent": {
+                    "RUB": {
+                        "total_spent": 700.0,
+                        "operations": [
+                            {
+                                "Дата операции": "29.02.2000 04:05:06",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 200,
+                                "Описание": "Магнит",
+                            },
+                            {
+                                "Дата операции": "29.05.2000 13:14:15",
+                                "Номер карты": "*1234",
+                                "Сумма платежа": 500,
+                                "Описание": "Пятерочка",
+                            },
+                        ],
+                    },
+                    "USD": {
+                        "total_spent": 400.0,
+                        "operations": [
+                            {
+                                "Дата операции": "30.04.2000 10:11:12",
+                                "Номер карты": "*4321",
+                                "Сумма платежа": 400,
+                                "Описание": "Ali-Express",
+                            }
+                        ],
+                    },
+                },
             },
         ),
     ],
 )
 def test_spending_by_category(data_base: DataFrameType, category: str, date: str, expected: dict) -> None:
-    assert (
-        reports.spending_by_category(data_base, category, date)
-        .reset_index(drop=True)
-        .equals(pd.DataFrame(expected).reset_index(drop=True))
+    assert reports.spending_by_category(data_base, category, date) == json.dumps(
+        expected, indent=4, ensure_ascii=False
     )

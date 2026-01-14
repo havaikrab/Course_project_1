@@ -148,9 +148,9 @@ def get_currency_rates(requirements_dict: Dict[str, list]) -> list:
 
 
 def get_stock_prices(requirements_dict: dict) -> list:
-    """Принимает словарь, содержащий список кодов валют,
-    совершает запрос курса каждой из указанных валют по отношению к рублю,
-    возвращает список словарей с курсами указанных валют"""
+    """Принимает словарь, содержащий список кодов акций,
+    совершает запрос стоимости каждой из них,
+    возвращает список словарей со стоимостями указанных акций"""
 
     required_stocks = requirements_dict.get("user_stocks", [])
     load_dotenv()
@@ -163,9 +163,8 @@ def get_stock_prices(requirements_dict: dict) -> list:
             stock_data = response.json()
             stock_dict = dict.fromkeys(["stock", "price"])
             stock_dict["stock"] = stock
-            utils_logger.warning(f"Неудачная {stock_data}")
             stock_dict["price"] = round(stock_data.get("ask"), 2)
             report_list.append(stock_dict)
         else:
-            utils_logger.warning(f"Неудачная попытка запроса курса акции, статус запроса {response.status_code}")
+            utils_logger.warning(f"Неудачная попытка запроса стоимости акции, статус запроса {response.status_code}")
     return report_list
